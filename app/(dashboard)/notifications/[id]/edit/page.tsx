@@ -10,6 +10,7 @@ export default function EditNotificationPage() {
   const { id } = useParams();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [initialStatus, setInitialStatus] = useState("draft");
   const [form, setForm] = useState({
     title: "", message: "", type: "info", link_url: "", status: "draft",
   });
@@ -33,6 +34,7 @@ export default function EditNotificationPage() {
         );
         alert(`Failed to load notification: ${error.message}`);
       } else if (data) {
+        setInitialStatus(data.status || "draft");
         setForm({
           title: data.title || "",
           message: data.message || "",
@@ -132,7 +134,7 @@ export default function EditNotificationPage() {
               <option value="published">Published</option>
               <option value="archived">Archived</option>
             </select>
-            {form.status === "published" && (
+            {form.status === "published" && initialStatus !== "published" && (
               <p className="text-xs text-amber-700 mt-1">Publishing sends a phone alert to students who have the app.</p>
             )}
           </div>
