@@ -129,7 +129,7 @@ export default function NewNotificationPage() {
             <option value="published">Published</option>
           </select>
           <p className="text-xs text-gray-500">
-            {status === "draft" ? "Saved as draft — not visible to users." : "Published immediately — visible to every user."}
+            {status === "draft" ? "Saved as draft — not visible to users." : "Published immediately — visible to every user, and students with the app get a phone alert."}
           </p>
         </div>
       </div>

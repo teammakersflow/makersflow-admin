@@ -155,7 +155,7 @@ function OrderRow({ order, onStatusChange, onRefund, onTrackingUpdate, selected,
               and pushed the rest of the row out of alignment. */}
           <select value={order.status} onClick={e => e.stopPropagation()}
             onChange={e => onStatusChange(order.id, e.target.value)}
-            title={statusLabel(order.status)}
+            title={`${statusLabel(order.status)}. Changing this sends the customer a phone alert.`}
             className={`w-[130px] shrink-0 truncate rounded-full pl-3 pr-6 py-1 text-xs font-semibold border-0 cursor-pointer outline-none appearance-none bg-no-repeat ${STATUS_COLORS[order.status] ?? "bg-gray-100 text-gray-700"}`}
             style={{
               backgroundImage:
@@ -368,7 +368,7 @@ export default function OrdersClient({ initialOrders }: { initialOrders: Order[]
 
   const applyBulkStatus = async () => {
     if (selectedIds.size === 0) { alert("Select at least one order"); return; }
-    if (!confirm(`Update ${selectedIds.size} orders to "${bulkStatus}"?`)) return;
+    if (!confirm(`Update ${selectedIds.size} orders to "${bulkStatus}"?\n\nCustomers will also get a phone alert.`)) return;
     setBulkLoading(true);
     const ids = [...selectedIds];
     // The backend has no bulk-update route, so this PATCHes each order and
@@ -444,6 +444,7 @@ export default function OrdersClient({ initialOrders }: { initialOrders: Order[]
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Orders</h1>
           <p className="text-sm text-gray-500 mt-1">Track orders, assign tracking numbers, and notify customers</p>
+          <p className="text-xs text-amber-700 mt-1">Changing an order's status sends the customer a phone alert.</p>
         </div>
         <button onClick={exportCSV}
           className="flex items-center gap-2 border border-gray-200 text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-50 transition text-sm font-medium">

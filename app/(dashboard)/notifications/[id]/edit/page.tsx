@@ -132,6 +132,9 @@ export default function EditNotificationPage() {
               <option value="published">Published</option>
               <option value="archived">Archived</option>
             </select>
+            {form.status === "published" && (
+              <p className="text-xs text-amber-700 mt-1">Publishing sends a phone alert to students who have the app.</p>
+            )}
           </div>
         </div>
 
