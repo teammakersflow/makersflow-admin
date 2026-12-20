@@ -54,7 +54,8 @@ const STATUS_LABEL: Record<string, string> = {
 };
 const statusLabel = (s: string) => STATUS_LABEL[s] ?? (s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, " "));
 
-// Send in-app notification to customer when order status changes
+// Notify the customer about a tracking number saved after the status change.
+// Status changes themselves are notified by the backend.
 async function sendOrderNotification(userId: string, orderId: string, status: string, trackingNumber?: string | null) {
   const messages: Record<string, { title: string; message: string }> = {
     packed:    { title: "Order Packed!", message: `Your order #${orderId.slice(0,8).toUpperCase()} has been packed and is ready for pickup by courier.` },
@@ -73,7 +74,7 @@ async function sendOrderNotification(userId: string, orderId: string, status: st
       user_id: userId,
       title: notif.title,
       body: notif.message,
-      type: status === "cancelled" ? "warning" : "success",
+      type: "order", // follows the student's "Order updates" switch
       is_read: false,
     });
   } catch (e) {
@@ -155,7 +156,7 @@ function OrderRow({ order, onStatusChange, onRefund, onTrackingUpdate, selected,
               and pushed the rest of the row out of alignment. */}
           <select value={order.status} onClick={e => e.stopPropagation()}
             onChange={e => onStatusChange(order.id, e.target.value)}
-            title={statusLabel(order.status)}
+            title={`${statusLabel(order.status)}. Changing this sends the customer a phone alert.`}
             className={`w-[130px] shrink-0 truncate rounded-full pl-3 pr-6 py-1 text-xs font-semibold border-0 cursor-pointer outline-none appearance-none bg-no-repeat ${STATUS_COLORS[order.status] ?? "bg-gray-100 text-gray-700"}`}
             style={{
               backgroundImage:
@@ -304,7 +305,6 @@ export default function OrdersClient({ initialOrders }: { initialOrders: Order[]
   };
 
   const updateStatus = useCallback(async (id: string, status: string, trackingNumber?: string) => {
-    const order = orders.find(o => o.id === id);
     const updateData: { status: string; tracking_number?: string | null } = { status };
     if (trackingNumber !== undefined) updateData.tracking_number = trackingNumber;
     try {
@@ -314,7 +314,7 @@ export default function OrdersClient({ initialOrders }: { initialOrders: Order[]
       return;
     }
     setOrders(prev => prev.map(o => o.id === id ? { ...o, status, tracking_number: trackingNumber ?? o.tracking_number } : o));
-    if (order) await sendOrderNotification(order.user_id, id, status, trackingNumber ?? order.tracking_number);
+    // The backend notifies the customer when PATCH /orders/:id changes the status.
   }, [orders]);
 
   const handleRefund = useCallback(async (id: string) => {
@@ -333,7 +333,6 @@ export default function OrdersClient({ initialOrders }: { initialOrders: Order[]
       return;
     }
     setOrders(prev => prev.map(o => o.id === id ? { ...o, status: "cancelled" } : o));
-    if (order) await sendOrderNotification(order.user_id, id, "cancelled");
     setRefundLoading(null);
     alert(hasRazorpayPayment
       ? `Order cancelled. To refund money, go to Razorpay Dashboard → Payments → find payment ${order.razorpay_payment_id} → Refund.`
@@ -368,7 +367,7 @@ export default function OrdersClient({ initialOrders }: { initialOrders: Order[]
 
   const applyBulkStatus = async () => {
     if (selectedIds.size === 0) { alert("Select at least one order"); return; }
-    if (!confirm(`Update ${selectedIds.size} orders to "${bulkStatus}"?`)) return;
+    if (!confirm(`Update ${selectedIds.size} orders to "${bulkStatus}"?\n\nCustomers will also get a phone alert.`)) return;
     setBulkLoading(true);
     const ids = [...selectedIds];
     // The backend has no bulk-update route, so this PATCHes each order and
@@ -384,10 +383,6 @@ export default function OrdersClient({ initialOrders }: { initialOrders: Order[]
     }
     // Only notify and update rows that actually saved.
     const savedIds = new Set(succeeded);
-    await Promise.all(succeeded.map(id => {
-      const order = orders.find(o => o.id === id);
-      return order ? sendOrderNotification(order.user_id, id, bulkStatus) : Promise.resolve();
-    }));
     setOrders(prev => prev.map(o => savedIds.has(o.id) ? { ...o, status: bulkStatus } : o));
     setSelectedIds(new Set());
     setBulkLoading(false);
@@ -444,6 +439,7 @@ export default function OrdersClient({ initialOrders }: { initialOrders: Order[]
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Orders</h1>
           <p className="text-sm text-gray-500 mt-1">Track orders, assign tracking numbers, and notify customers</p>
+          <p className="text-xs text-amber-700 mt-1">Changing an order&apos;s status sends the customer a phone alert.</p>
         </div>
         <button onClick={exportCSV}
           className="flex items-center gap-2 border border-gray-200 text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-50 transition text-sm font-medium">
