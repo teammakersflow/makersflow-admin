@@ -51,6 +51,7 @@ export default function CourseWizard({ existingCourse }: Props) {
         gst_rate: (existingCourse as { gst_rate?: number }).gst_rate ?? 18,
         is_free: existingCourse.is_free,
         is_published: existingCourse.is_published,
+        play_product_id: (existingCourse as { play_product_id?: string | null }).play_product_id ?? "",
       }
     : {};
 
@@ -67,7 +68,9 @@ export default function CourseWizard({ existingCourse }: Props) {
       setCurrentStep(2);
     } catch (err) {
       console.warn("[components/courses/CourseWizard] data error:", err);
-      alert("Failed to save course. Please try again.");
+      // Show the server's reason (e.g. "This Play product ID is already used by another course").
+      const reason = err instanceof Error && err.message ? `\n\n${err.message}` : "";
+      alert(`Failed to save course.${reason}`);
     } finally {
       setSavingStep1(false);
     }
