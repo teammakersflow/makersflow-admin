@@ -61,6 +61,7 @@ export default function Step1CourseDetails({
     gst_rate: initialData?.gst_rate ?? 18,
     is_free: initialData?.is_free ?? false,
     is_published: initialData?.is_published ?? false,
+    play_product_id: initialData?.play_product_id ?? "",
   });
 
   // Load categories
@@ -214,6 +215,10 @@ async function handleThumbnailChange(e: React.ChangeEvent<HTMLInputElement>) {
     if (!form.category) newErrors.category = "Please select a category";
     if (!form.is_free && Number(form.price) <= 0)
       newErrors.price = "Enter a valid price or mark the course as free";
+
+    const playId = (form.play_product_id ?? "").trim();
+    if (!form.is_free && playId && !/^[a-z0-9._]{1,150}$/.test(playId))
+      newErrors.play_product_id = "Use 1–150 lowercase letters, digits, dots or underscores (e.g. course_arduino_advanced)";
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -593,6 +598,30 @@ async function handleThumbnailChange(e: React.ChangeEvent<HTMLInputElement>) {
         />
         <span className="text-sm text-gray-700">Make this course free</span>
       </label>
+
+      {/* Google Play product ID (selling this course in the Android app) */}
+      {!form.is_free && (
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium text-gray-700">
+            Google Play product ID <span className="text-gray-400 text-xs">(optional)</span>
+          </label>
+          <input
+            value={form.play_product_id ?? ""}
+            onChange={(e) => set("play_product_id", e.target.value.trim().toLowerCase())}
+            placeholder="course_arduino_advanced"
+            maxLength={150}
+            className={`w-full border rounded-lg px-3 py-2.5 text-sm outline-none transition
+              focus:ring-2 focus:ring-blue-500 focus:border-blue-500
+              ${errors.play_product_id ? "border-red-400 bg-red-50" : "border-gray-300"}`}
+          />
+          <p className="text-xs text-gray-400">
+            Must match the product ID in Play Console exactly. Leave empty if this course isn&apos;t sold in the Android app.
+          </p>
+          {errors.play_product_id && (
+            <p className="text-xs text-red-500">{errors.play_product_id}</p>
+          )}
+        </div>
+      )}
 
       {/* Divider */}
       <div className="border-t border-gray-100 pt-4 space-y-3">
