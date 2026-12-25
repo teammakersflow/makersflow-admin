@@ -217,8 +217,8 @@ async function handleThumbnailChange(e: React.ChangeEvent<HTMLInputElement>) {
       newErrors.price = "Enter a valid price or mark the course as free";
 
     const playId = (form.play_product_id ?? "").trim();
-    if (!form.is_free && playId && !/^[a-z0-9._]{1,150}$/.test(playId))
-      newErrors.play_product_id = "Use 1–150 lowercase letters, digits, dots or underscores (e.g. course_arduino_advanced)";
+    if (!form.is_free && playId && !/^[a-z0-9][a-z0-9._]{0,149}$/.test(playId))
+      newErrors.play_product_id = "Start with a lowercase letter or digit; then use lowercase letters, digits, dots or underscores, up to 150 characters (e.g. course_arduino_advanced)";
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -615,7 +615,7 @@ async function handleThumbnailChange(e: React.ChangeEvent<HTMLInputElement>) {
               ${errors.play_product_id ? "border-red-400 bg-red-50" : "border-gray-300"}`}
           />
           <p className="text-xs text-gray-400">
-            Must match the product ID in Play Console exactly. Leave empty if this course isn&apos;t sold in the Android app.
+            Must match the product ID in Play Console exactly and start with a letter or digit. Leave empty if this course isn&apos;t sold in the Android app.
           </p>
           {errors.play_product_id && (
             <p className="text-xs text-red-500">{errors.play_product_id}</p>
