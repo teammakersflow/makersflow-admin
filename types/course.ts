@@ -68,6 +68,8 @@ export type CourseFormData = {
   gst_rate: number;
   is_free: boolean;
   is_published: boolean;
+  /** Google Play product ID for selling this course in the Android app. Empty = not sold in the app. */
+  play_product_id?: string;
 };
 
 export type ModuleFormData = {

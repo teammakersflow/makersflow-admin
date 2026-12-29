@@ -21,7 +21,13 @@ export type Order = {
   items: OrderItem[]; shipping_address: Record<string, string> | null;
   created_at: string; tracking_number?: string | null;
   profiles?: { email: string; full_name: string | null } | null;
+  // "google_play" for courses bought in the Android app. Missing = Razorpay.
+  payment_provider?: string | null;
 };
+
+/** Google Play orders: refunds happen in Play Console, never via Razorpay. */
+const isGooglePlay = (o: Pick<Order, "payment_provider"> | undefined | null) => o?.payment_provider === "google_play";
+const PLAY_REFUND_NOTE = "This order was paid through Google Play. Refund it in Play Console; the order is then cancelled and the course locked automatically.";
 
 const FILTER_STATUSES = ["all","pending","paid","packed","shipped","out_for_delivery","delivered","completed","cancelled","refund_requested"];
 const ALL_ORDER_STATUSES = ["pending","paid","packed","shipped","out_for_delivery","delivered","completed","cancelled","refund_requested"];
@@ -142,6 +148,11 @@ function OrderRow({ order, onStatusChange, onRefund, onTrackingUpdate, selected,
                 <Truck size={9} /> {order.tracking_number}
               </span>
             )}
+            {isGooglePlay(order) && (
+              <span className="bg-green-50 text-green-700 text-[10px] px-1.5 py-0.5 rounded border border-green-100 font-semibold">
+                Google Play
+              </span>
+            )}
           </div>
         </div>
 
@@ -165,9 +176,12 @@ function OrderRow({ order, onStatusChange, onRefund, onTrackingUpdate, selected,
             }}>
             {/* statusLabel() turns "out_for_delivery" into "Out for delivery";
                 the raw formatting here previously left the underscores in. */}
-            {ALL_ORDER_STATUSES.map(s => (
-              <option key={s} value={s}>{statusLabel(s)}</option>
-            ))}
+            {ALL_ORDER_STATUSES
+              // Cancelling a Google Play order here would not refund the student.
+              .filter(s => !(isGooglePlay(order) && s === "cancelled" && order.status !== "cancelled"))
+              .map(s => (
+                <option key={s} value={s}>{statusLabel(s)}</option>
+              ))}
           </select>
 
           <span className="text-xs text-gray-400 flex items-center gap-1">
@@ -175,7 +189,13 @@ function OrderRow({ order, onStatusChange, onRefund, onTrackingUpdate, selected,
             {formatDate(order.created_at)}
           </span>
 
-          {(order.status === "paid" || order.status === "shipped" || order.status === "delivered" || order.status === "packed") && (
+          {isGooglePlay(order) && (order.status === "paid" || order.status === "completed") && (
+            <span title={PLAY_REFUND_NOTE} className="text-[11px] text-gray-500 font-medium">
+              Refund in Play Console
+            </span>
+          )}
+
+          {!isGooglePlay(order) && (order.status === "paid" || order.status === "shipped" || order.status === "delivered" || order.status === "packed") && (
             <button onClick={e => { e.stopPropagation(); onRefund(order.id); }}
               className="bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs px-3 py-1 rounded-lg border border-red-100 transition">
               Refund
@@ -305,6 +325,7 @@ export default function OrdersClient({ initialOrders }: { initialOrders: Order[]
   };
 
   const updateStatus = useCallback(async (id: string, status: string, trackingNumber?: string) => {
+    if (status === "cancelled" && isGooglePlay(orders.find(o => o.id === id))) { alert(PLAY_REFUND_NOTE); return; }
     const updateData: { status: string; tracking_number?: string | null } = { status };
     if (trackingNumber !== undefined) updateData.tracking_number = trackingNumber;
     try {
@@ -319,6 +340,7 @@ export default function OrdersClient({ initialOrders }: { initialOrders: Order[]
 
   const handleRefund = useCallback(async (id: string) => {
     const order = orders.find(o => o.id === id);
+    if (isGooglePlay(order)) { alert(PLAY_REFUND_NOTE); return; }
     const hasRazorpayPayment = order?.razorpay_payment_id;
     const msg = hasRazorpayPayment
       ? `Refund order #${id.slice(0,8).toUpperCase()}?\n\nThis will cancel the order in the admin. To return money to the customer, also process the refund in your Razorpay Dashboard under Payments → Refunds.\n\nRazorpay Payment ID: ${order.razorpay_payment_id}`
@@ -369,7 +391,14 @@ export default function OrdersClient({ initialOrders }: { initialOrders: Order[]
     if (selectedIds.size === 0) { alert("Select at least one order"); return; }
     if (!confirm(`Update ${selectedIds.size} orders to "${bulkStatus}"?\n\nCustomers will also get a phone alert.`)) return;
     setBulkLoading(true);
-    const ids = [...selectedIds];
+    let ids = [...selectedIds];
+    // Never bulk-cancel Google Play orders: that would not refund the student.
+    if (bulkStatus === "cancelled") {
+      const skipped = ids.filter(id => isGooglePlay(orders.find(o => o.id === id)));
+      ids = ids.filter(id => !skipped.includes(id));
+      if (skipped.length > 0) alert(`${skipped.length} Google Play order(s) skipped. ${PLAY_REFUND_NOTE}`);
+      if (ids.length === 0) { setBulkLoading(false); return; }
+    }
     // The backend has no bulk-update route, so this PATCHes each order and
     // reports partial failures instead of silently claiming success.
     const { succeeded, failed } = await updateOrdersBulk(ids, { status: bulkStatus });

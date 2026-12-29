@@ -33,7 +33,7 @@ export async function fetchCategories() {
  *
  * `updated_at` is managed by the database and must not be sent.
  */
-const COURSE_DTO_FIELDS = new Set([
+const COURSE_DTO_FIELDS = new Set(["play_product_id", 
   "title", "description", "slug", "category", "thumbnail_url", "images",
   "level", "price", "is_free", "is_published", "instructor_id",
   // Added to CreateCourseDto/UpdateCourseDto by the backend.
@@ -137,6 +137,8 @@ export async function createCourse(data: CourseFormData) {
         gst_rate: data.gst_rate ?? 18,
         is_free: data.is_free,
         is_published: data.is_published,
+        // Only sent when filled in (Google Play product ID for the Android app).
+        play_product_id: data.play_product_id?.trim() ? data.play_product_id.trim() : undefined,
       }),
     ])
     .select()
@@ -164,6 +166,8 @@ export async function updateCourse(id: string, data: Partial<CourseFormData>) {
       price: data.is_free ? 0 : data.price,
       gst_rate: data.gst_rate ?? 18,
       is_free: data.is_free,
+      // Empty box = remove the Google Play product ID (null).
+      play_product_id: data.play_product_id === undefined ? undefined : (data.play_product_id.trim() || null),
       // updated_at is managed by the DB; sending it would 400.
     }))
     .eq("id", id)
